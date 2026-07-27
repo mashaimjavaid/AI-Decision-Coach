@@ -1,0 +1,6 @@
+{
+  "name": "AI Decision Coach",
+  "description": "An intelligent decision support assistant powered by Google Gemini that analyzes dilemmas, compares options, evaluates pros/cons and risks, and creates actionable decision plans.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
