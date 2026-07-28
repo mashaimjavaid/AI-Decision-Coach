@@ -1,15 +1,5 @@
-import express from "express";
-import path from "path";
-import { createServer as createViteServer } from "vite";
-import { GoogleGenAI, Type } from "@google/genai";
-import dotenv from "dotenv";
-
-dotenv.config();
-
-const app = express();
-const PORT = 3000;
-
-app.use(express.json());
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { GoogleGenAI, Type } from '@google/genai';
 
 // Initialize Gemini Client
 const getGeminiClient = () => {
@@ -27,21 +17,25 @@ const getGeminiClient = () => {
   });
 };
 
-// API Endpoint for Decision Analysis
-app.post("/api/analyze", async (req, res) => {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // Allow POST requests only
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
   try {
-    const { dilemma, additionalContext } = req.body;
+    const { dilemma, additionalContext } = req.body || {};
     if (!dilemma || typeof dilemma !== "string" || !dilemma.trim()) {
       return res.status(400).json({ error: "Please provide a valid dilemma or decision description." });
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
-    
+
     // If API Key is missing or invalid, fall back to intelligent fallback response
     if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
       console.log("Using smart fallback generator due to unconfigured GEMINI_API_KEY");
       const fallbackData = generateFallbackAnalysis(dilemma);
-      return res.json(fallbackData);
+      return res.status(200).json(fallbackData);
     }
 
     const ai = getGeminiClient();
@@ -174,19 +168,17 @@ Respond strictly in valid JSON matching this schema:
     }
 
     const parsedData = JSON.parse(responseText);
-    return res.json(parsedData);
+    return res.status(200).json(parsedData);
   } catch (error: any) {
     console.error("Error analyzing decision:", error);
-    // Graceful fallback if API fails
-    const fallback = generateFallbackAnalysis(req.body.dilemma || "Decision Analysis");
-    return res.json(fallback);
+    const fallback = generateFallbackAnalysis(req.body?.dilemma || "Decision Analysis");
+    return res.status(200).json(fallback);
   }
-});
+}
 
 // Helper for offline fallback analysis when API key is unavailable or fails
 function generateFallbackAnalysis(dilemma: string) {
   const isTech = dilemma.toLowerCase().includes("flutter") || dilemma.toLowerCase().includes("react") || dilemma.toLowerCase().includes("code");
-  const isJob = dilemma.toLowerCase().includes("job") || dilemma.toLowerCase().includes("offer") || dilemma.toLowerCase().includes("career");
   
   if (isTech) {
     return {
@@ -272,26 +264,3 @@ function extractTitle(text: string) {
   if (cleaned.length < 5) return "Strategic Decision Analysis";
   return cleaned.slice(0, 45).replace(/\b\w/g, l => l.toUpperCase());
 }
-
-// Vite / Static file serving
-async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
-  }
-
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`AI Decision Coach Server running on http://0.0.0.0:${PORT}`);
-  });
-}
-
-startServer();
